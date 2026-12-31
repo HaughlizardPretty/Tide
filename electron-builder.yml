@@ -20,6 +20,8 @@ electronDist: node_modules/electron/dist
 extraResources:
   - from: backend-dist
     to: backend-dist
+  - from: build/icon.ico
+    to: tray.ico
 
 win:
   icon: build/icon.ico

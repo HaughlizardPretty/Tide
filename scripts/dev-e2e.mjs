@@ -151,6 +151,7 @@ function launchApp() {
   env.TIDE_USER_DATA_DIR = profileDir
   env.TIDE_WINDOW_WIDTH = '1380'
   env.TIDE_WINDOW_HEIGHT = '880'
+  env.TIDE_E2E = '1'
   return electron.launch({
     executablePath,
     // A packaged build already knows its app; the unpackaged Electron binary
@@ -189,6 +190,53 @@ async function waitForTask(page, id, predicate, what, timeoutMs = 30000) {
   throw new Error(
     `Timed out after ${timeoutMs}ms waiting for ${what}. Last task: ${JSON.stringify(last)}`
   )
+}
+
+async function waitForWindowVisible(app, visible, timeoutMs = 8000) {
+  const deadline = Date.now() + timeoutMs
+  let last = null
+  while (Date.now() < deadline) {
+    last = await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0]
+      return win ? win.isVisible() : null
+    })
+    if (last === visible) return
+    await sleep(80)
+  }
+  fail(`Timed out waiting for main window visibility=${visible} (last ${String(last)})`)
+}
+
+async function getTrayTooltip(app) {
+  return app.evaluate(() => globalThis.__tideTestHooks?.getTrayTooltip?.() ?? null)
+}
+
+async function waitForTrayTooltip(app, predicate, what, timeoutMs = 10000) {
+  const deadline = Date.now() + timeoutMs
+  let last = null
+  while (Date.now() < deadline) {
+    last = await getTrayTooltip(app)
+    if (last && predicate(last)) return last
+    await sleep(100)
+  }
+  fail(`Timed out waiting for tray tooltip: ${what} (last ${JSON.stringify(last)})`)
+}
+
+async function installCloseDialogStub(app, response) {
+  await app.evaluate(({ dialog }, wanted) => {
+    globalThis.__tideDialogResponse = wanted
+    globalThis.__tideDialogCalls = []
+    dialog.showMessageBox = async (...args) => {
+      const options = args.length > 1 ? args[1] : args[0]
+      globalThis.__tideDialogCalls.push({
+        buttons: options.buttons,
+        message: options.message,
+        detail: options.detail,
+        defaultId: options.defaultId,
+        cancelId: options.cancelId
+      })
+      return { response: globalThis.__tideDialogResponse, checkboxChecked: false }
+    }
+  }, response)
 }
 
 function verifyFiles(info, expectedDownloadDir) {
@@ -275,6 +323,61 @@ async function main() {
     )
     log(`downloading: ${(active.progress * 100).toFixed(1)}% · ${active.download_rate} B/s`)
     await screenshot(page, '04-downloading.png')
+
+    // --- tray hover tooltip + close prompt: default button minimizes and keeps downloading ---
+    log('checking tray tooltip and the default minimize-to-tray close action...')
+    assert(
+      await app.evaluate(() => typeof globalThis.__tideTestHooks?.showMainWindow === 'function'),
+      'main-process tray test hook is missing'
+    )
+    const activeTip = await waitForTrayTooltip(
+      app,
+      (tip) => tip.includes(info.name) && tip.includes('下载中') && tip.includes('↓') && tip.includes('B/s'),
+      'active download progress and speed'
+    )
+    log(`tray tooltip while downloading: ${JSON.stringify(activeTip)}`)
+
+    await installCloseDialogStub(app, 0)
+    await page.locator('.titlebar .window-btn-close').click()
+    await waitForWindowVisible(app, false)
+    const firstPrompt = (await app.evaluate(() => globalThis.__tideDialogCalls))[0]
+    assert(firstPrompt, 'clicking the title-bar close button did not open the close prompt')
+    assert(firstPrompt.buttons.length === 2, `close prompt should offer two choices: ${JSON.stringify(firstPrompt)}`)
+    assert(
+      firstPrompt.buttons[0].includes('最小化到托盘') && firstPrompt.buttons[1].includes('直接关闭'),
+      `unexpected close prompt buttons: ${JSON.stringify(firstPrompt.buttons)}`
+    )
+    assert(firstPrompt.defaultId === 0 && firstPrompt.cancelId === 0, 'minimize-to-tray must be the default close action')
+
+    const beforeTray = await waitForTask(
+      page,
+      info.id,
+      (task) => task.state === 'downloading',
+      'still downloading before hiding to tray',
+      10000
+    )
+    const whileHidden = await waitForTask(
+      page,
+      info.id,
+      (task) => task.state === 'downloading' && task.progress >= beforeTray.progress + 0.004,
+      'download progress while the window is hidden in the tray',
+      30000
+    )
+    const hiddenEnvelope = await getEnvelope(page)
+    assert(hiddenEnvelope.status === 'ready', 'engine stopped while minimized to tray')
+    const hiddenTip = await waitForTrayTooltip(
+      app,
+      (tip) => tip.includes(info.name) && tip.includes('下载中') && tip.includes('↓'),
+      'tooltip update while hidden in the tray'
+    )
+    assert(hiddenTip !== activeTip, 'tray tooltip did not update while hidden')
+    log(
+      `minimized to tray: hidden at ${(beforeTray.progress * 100).toFixed(1)}%, still downloading at ${(whileHidden.progress * 100).toFixed(1)}%`
+    )
+    await app.evaluate(() => globalThis.__tideTestHooks.showMainWindow())
+    await waitForWindowVisible(app, true)
+    await page.locator('.titlebar .window-btn-close').waitFor({ timeout: 5000 })
+    log(`tray tooltip while hidden: ${JSON.stringify(hiddenTip)}`)
 
     // --- pause through the drawer action, record checkpoint ---
     await page.locator('.drawer .drawer-main-action').click()
@@ -430,7 +533,51 @@ async function main() {
     await sleep(500)
     await screenshot(page, '11-final-library.png')
 
-    log('PASS — settings, magnet, pause, restart, resume, integrity, remove, torrent file all verified')
+    // --- direct-close option: quit, pause every task, and relaunch still paused ---
+    log('checking direct close: quit, persist paused=true for every task, relaunch paused...')
+    await installCloseDialogStub(app, 1)
+    const closed = new Promise((resolveClose) => app.once('close', () => resolveClose(true)))
+    void page.locator('.titlebar .window-btn-close').click().catch(() => {})
+    await Promise.race([
+      closed,
+      sleep(15000).then(() => fail('Timed out waiting for Tide to quit after direct close'))
+    ])
+    app = null
+    page = null
+    await sleep(500)
+    const persisted = JSON.parse(readFileSync(join(profileDir, 'tasks.json'), 'utf8'))
+    assert(
+      persisted.length === 1 && persisted[0].paused === true,
+      `direct close did not persist paused=true: ${JSON.stringify(persisted)}`
+    )
+    log('direct close exited and persisted paused=true')
+
+    app = await launchApp()
+    page = await openWindow(app)
+    nativeClipboard = await ensureTestClipboard(app)
+    const pausedAfterClose = await waitForTask(
+      page,
+      info.id,
+      (task) => task.state === 'paused' && task.paused === true && task.progress >= 0.999,
+      'paused task after relaunching from direct close',
+      20000
+    )
+    await sleep(1800)
+    const heldAfterClose = await waitForTask(
+      page,
+      info.id,
+      (task) => task.state === 'paused' && task.paused === true,
+      'task to stay paused after direct-close relaunch',
+      5000
+    )
+    assert(
+      heldAfterClose.progress >= pausedAfterClose.progress - 0.001,
+      'progress changed after direct-close relaunch'
+    )
+    await screenshot(page, '12-direct-close-restored-paused.png')
+    log('relaunch kept the task paused; resume remains a user choice')
+
+    log('PASS — settings, magnet, pause, tray minimize, restart, resume, integrity, remove, torrent file, direct close all verified')
     console.log(JSON.stringify({ ok: true, id: info.id, artifactsDir, minimumProgress: Number(minimumProgress.toFixed(4)) }))
   } catch (error) {
     console.error(`[e2e] FAILED: ${error.stack || error}`)

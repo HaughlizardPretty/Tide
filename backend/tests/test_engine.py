@@ -144,6 +144,46 @@ def test_pause_and_resume(seeder_factory, engine_factory):
     assert_download_matches(seeder, engine, seeder.id)
 
 
+def test_pause_all_pauses_downloading_and_seeding_tasks(seeder_factory, engine_factory):
+    complete = seeder_factory({"complete.bin": 64 * 1024})
+    active = seeder_factory({"active.bin": 512 * 1024})
+    engine = engine_factory()
+
+    engine.add(torrent_path=str(complete.torrent_path))
+    engine.connect_peer(complete.id, "127.0.0.1", complete.port)
+    assert_download_matches(complete, engine, complete.id)
+    assert current_torrent(engine, complete.id)["state"] == "seeding"
+
+    engine.update_settings({"download_limit_kb": 64})
+    engine.add(torrent_path=str(active.torrent_path))
+    engine.connect_peer(active.id, "127.0.0.1", active.port)
+    wait_for_torrent(
+        engine,
+        active.id,
+        lambda t: t["state"] == "downloading" and t["progress"] > 0.02,
+        timeout=20,
+        what="partial active download",
+    )
+
+    assert engine.pause_all() == {"paused": 2}
+    paused = {task["id"]: task for task in engine.snapshot()["torrents"]}
+    for task_id in (complete.id, active.id):
+        task = wait_for_torrent(
+            engine, task_id, lambda t: t["state"] == "paused", what="paused state after pause_all"
+        )
+        assert task["paused"] is True
+        assert task["download_rate"] == 0 and task["upload_rate"] == 0
+    tracked = {task["id"] for task in engine.snapshot()["torrents"]}
+    assert set(paused) == tracked == {complete.id, active.id}
+
+    saved = json.loads((engine.data_dir / "tasks.json").read_text("utf-8"))
+    assert {entry["id"] for entry in saved if entry["paused"]} == {complete.id, active.id}
+
+    # Asking to pause everything again is harmless and still reports every task.
+    assert engine.pause_all() == {"paused": 2}
+    assert all(task["paused"] for task in engine.snapshot()["torrents"])
+
+
 def test_paused_state_survives_restart(seeder_factory, engine_factory):
     seeder = seeder_factory({"film.bin": 512 * 1024})
     engine = engine_factory()

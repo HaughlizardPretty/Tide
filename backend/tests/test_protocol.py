@@ -24,6 +24,9 @@ def test_protocol_dispatches_and_reports_errors(seeder_factory, engine_factory):
     assert set(state["result"]["settings"]) == {"download_dir", "download_limit_kb", "upload_limit_kb"}
     assert {"download_rate", "upload_rate", "dht_nodes", "listen_port"} <= set(state["result"]["stats"])
 
+    paused_all = handle_request(engine, {"id": "pause-all", "method": "torrent.pause_all", "params": {}})
+    assert paused_all["ok"] is True and paused_all["result"]["paused"] == 1
+
     paused = handle_request(engine, {"id": 3, "method": "torrent.pause", "params": {"id": seeder.id}})
     assert paused["ok"] is True
     resumed = handle_request(engine, {"id": 4, "method": "torrent.resume", "params": {"id": seeder.id}})
@@ -65,4 +68,3 @@ def test_protocol_rejects_malformed_request_shapes(engine_factory):
         assert result["ok"] is False
         assert result["error"]["code"] in {"BAD_REQUEST", "UNKNOWN_METHOD"}
         assert isinstance(result["error"]["message"], str) and result["error"]["message"]
-

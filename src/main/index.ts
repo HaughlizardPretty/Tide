@@ -4,14 +4,17 @@ import {
   clipboard,
   dialog,
   ipcMain,
+  Menu,
   screen,
   shell,
+  Tray,
   type IpcMainInvokeEvent,
   type OpenDialogOptions
 } from 'electron'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { BackendBridge, BackendRequestError } from './backend-bridge'
+import { buildTrayTooltip } from './tray-tooltip'
 import type {
   AddTorrentResult,
   BackendEvent,
@@ -37,6 +40,9 @@ let mainWindow: BrowserWindow | null = null
 let quitting = false
 let readyToQuit = false
 let ipcRegistered = false
+let tray: Tray | null = null
+let trayTooltip = ''
+let closePromptOpen = false
 
 function numericEnv(name: string): number | null {
   const value = Number(process.env[name])
@@ -201,7 +207,80 @@ bridge.on('event', (event: BackendEvent) => {
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) win.webContents.send('tide:event', event)
   }
+  updateTrayTooltip(event.envelope.snapshot, event.envelope.status)
 })
+
+function resolveTrayIcon(): string {
+  if (app.isPackaged) return join(process.resourcesPath, 'tray.ico')
+  return join(__dirname, '../../build/icon.ico')
+}
+
+function updateTrayTooltip(snapshot: TideSnapshot | null, status: EngineEnvelope['status']): void {
+  if (!tray) return
+  trayTooltip = buildTrayTooltip(snapshot, status)
+  tray.setToolTip(trayTooltip)
+}
+
+function showMainWindow(): void {
+  if (quitting) return
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow()
+    return
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+}
+
+function createTray(): void {
+  if (tray) return
+  const iconPath = resolveTrayIcon()
+  if (!existsSync(iconPath)) {
+    console.error(`[tray] icon not found: ${iconPath}`)
+    return
+  }
+  tray = new Tray(iconPath)
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: '显示 Tide', click: () => showMainWindow() },
+      { type: 'separator' },
+      { label: '退出 Tide（暂停全部任务）', click: () => app.quit() }
+    ])
+  )
+  tray.on('click', () => showMainWindow())
+  tray.on('double-click', () => showMainWindow())
+  updateTrayTooltip(bridge.envelope().snapshot, bridge.envelope().status)
+}
+
+function promptToClose(win: BrowserWindow): void {
+  if (closePromptOpen) return
+  closePromptOpen = true
+  void dialog
+    .showMessageBox(win, {
+      type: 'question',
+      title: 'Tide',
+      message: '要关闭 Tide 吗？',
+      detail: '最小化到托盘会继续传输任务；直接关闭会先暂停所有任务，再退出 Tide。',
+      buttons: ['最小化到托盘', '直接关闭'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true
+    })
+    .then(({ response }) => {
+      if (response === 1) {
+        if (!win.isDestroyed()) win.hide()
+        app.quit()
+      } else if (!win.isDestroyed()) {
+        win.hide()
+      }
+    })
+    .catch((error: unknown) => {
+      console.error('[tray] close prompt failed', error)
+    })
+    .finally(() => {
+      closePromptOpen = false
+    })
+}
 
 function createWindow(): void {
   const workArea = screen.getPrimaryDisplay().workAreaSize
@@ -234,6 +313,11 @@ function createWindow(): void {
   })
   win.on('maximize', () => win.webContents.send('tide:window-maximized', true))
   win.on('unmaximize', () => win.webContents.send('tide:window-maximized', false))
+  win.on('close', (event) => {
+    if (quitting || readyToQuit) return
+    event.preventDefault()
+    promptToClose(win)
+  })
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null
   })
@@ -271,28 +355,35 @@ if (!gotSingleInstanceLock) {
   app.quit()
 } else {
   app.on('second-instance', () => {
-    if (!mainWindow) return
-    if (mainWindow.isMinimized()) mainWindow.restore()
-    mainWindow.show()
-    mainWindow.focus()
+    showMainWindow()
   })
 
   app.whenReady().then(() => {
     app.setAppUserModelId('com.tide.downloader')
     registerIpc()
     bridge.start()
+    createTray()
     createWindow()
 
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        if (!bridge.status || bridge.status === 'stopped') bridge.start()
-        createWindow()
+    if (process.env.TIDE_E2E === '1') {
+      const hooks = globalThis as typeof globalThis & {
+        __tideTestHooks?: { showMainWindow: () => void; getTrayTooltip: () => string }
       }
+      hooks.__tideTestHooks = {
+        showMainWindow: () => showMainWindow(),
+        getTrayTooltip: () => trayTooltip
+      }
+    }
+
+    app.on('activate', () => {
+      if (!bridge.status || bridge.status === 'stopped') bridge.start()
+      showMainWindow()
     })
   })
 
   app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit()
+    // Stay alive in the system tray. Quitting always goes through app.quit()
+    // so that before-quit can persist every task as paused first.
   })
 
   app.on('before-quit', (event) => {
@@ -302,10 +393,24 @@ if (!gotSingleInstanceLock) {
     quitting = true
     void (async () => {
       try {
-        await bridge.stop()
+        if (bridge.status === 'ready') {
+          try {
+            await bridge.request('torrent.pause_all', {}, 3000)
+          } catch (error) {
+            console.error('[tray] failed to pause all tasks before quit', error)
+          }
+        }
       } finally {
-        readyToQuit = true
-        app.quit()
+        try {
+          await bridge.stop()
+        } catch (error) {
+          console.error('[tray] failed to stop download engine cleanly', error)
+        } finally {
+          readyToQuit = true
+          tray?.destroy()
+          tray = null
+          app.quit()
+        }
       }
     })()
   })

@@ -38,9 +38,21 @@
 sparkline → 任务列表）→ 右侧任务详情抽屉；添加/设置用模态；空状态为水面波纹并支持拖入 .torrent。
 中文界面，键盘可达、可见焦点、`prefers-reduced-motion` 降级。
 
+## 托盘与关闭（2026-12-31 增补）
+
+- 标题栏关闭、Alt+F4 等窗口关闭请求先弹原生提示：默认「最小化到托盘」，或「直接关闭」。
+- 最小化到托盘只隐藏窗口，引擎与任务继续；托盘单击/双击或菜单恢复窗口。悬停托盘图标显示任务数、
+  实时总速度与前两条任务的进度/速度（长文案截断到 127 字符）。
+- 直接关闭与托盘菜单退出均走同一路径：`before-quit` 先请求 `torrent.pause_all`（逐任务持久化
+  `paused=true`），再停止 Python sidecar；重新打开后任务保持暂停，由用户决定何时继续。
+- 打包时 `build/icon.ico` 作为 `resources/tray.ico` 随应用分发；E2E 模式 (`TIDE_E2E=1`) 暴露
+  仅用于自动化的显示窗口与读取 tooltip 钩子。
+
 ## 验证
 
 - pytest：本地真实 libtorrent 做种/下载（.torrent）、磁力元数据与下载、限速下的中途关停重启续传、
   暂停/继续、去重、移除、文件列表、非法输入、resume 数据 round-trip。
 - 前端：vitest 测格式化与筛选纯函数；vue-tsc / electron-vite build 通过。
 - 端到端：启动 Electron + Python，实际添加本地种子/磁力，在界面中看到进度并截图；重启进程验证续传。
+- 托盘/关闭：真实 Electron E2E 验证默认最小化后进度继续、tooltip 更新、直接关闭后 `paused=true` 并保持；
+  原生关闭对话框另经 Windows UI Automation 核对文案与按钮。

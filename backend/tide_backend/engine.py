@@ -461,6 +461,16 @@ class TorrentEngine:
         self._request_resume_save(task_id, force=True)
         return {"id": task_id, "paused": True}
 
+    def pause_all(self) -> dict[str, Any]:
+        """Pause every task (downloading, seeding, already paused) and persist it.
+
+        Used when the user closes Tide: every task must come back paused next
+        time, rather than relying on libtorrent's auto-manager to start them.
+        """
+        for task_id in list(self._tasks):
+            self.pause(task_id)
+        return {"paused": len(self._tasks)}
+
     def resume(self, task_id: Any) -> dict[str, Any]:
         task = self._lookup(task_id)
         task.handle.set_flags(int(lt.torrent_flags.auto_managed))

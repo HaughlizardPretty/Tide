@@ -9,6 +9,6 @@ export default defineConfig({
     }
   },
   test: {
-    include: ['src/renderer/src/**/*.spec.ts', 'src/shared/**/*.spec.ts']
+    include: ['src/main/**/*.spec.ts', 'src/renderer/src/**/*.spec.ts', 'src/shared/**/*.spec.ts']
   }
 })

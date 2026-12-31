@@ -24,6 +24,8 @@ def _dispatch(engine: TorrentEngine, method: str, params: dict[str, Any]) -> Any
         )
     if method == "torrent.pause":
         return engine.pause(params.get("id"))
+    if method == "torrent.pause_all":
+        return engine.pause_all()
     if method == "torrent.resume":
         return engine.resume(params.get("id"))
     if method == "torrent.recheck":
@@ -69,4 +71,3 @@ def handle_request(engine: TorrentEngine, request: Any) -> dict[str, Any]:
     except Exception as exc:  # no traceback may ever reach stdout
         log.exception("unhandled error in %s", method)
         return _error(request_id, "INTERNAL", f"内部错误：{exc}")
-
