@@ -10,7 +10,7 @@ Tide 由 **Electron + Vue 3 + TypeScript** 的桌面界面和 **Python 3.13 + li
 
 - **两种入口**：粘贴/输入 `magnet:` 磁力链接，或通过文件对话框选择 `.torrent`；也可以把 `.torrent` 文件拖进窗口。
 - **真实 BitTorrent 引擎**：Python 侧进程持有 libtorrent session；DHT、本地节点发现与 tracker 由引擎处理。
-- **断点续传**：暂停、退出和周期性保存 libtorrent resume data（含种子元数据）；关闭整个应用后重新打开，任务进度仍在，可接着下载。
+- **断点续传**：暂停、退出和周期性保存 libtorrent resume data（含种子元数据）；关闭整个应用后重新打开，任务进度仍在，可接着下载。已暂停的任务重启后保持暂停，只有点击继续才会恢复传输。
 - **任务控制**：暂停 / 继续、重新校验、移除任务（可选择同时删除本地文件）。
 - **任务详情**：进度、下载/上传速度、做种与连接数、分享率、剩余时间、文件列表、保存路径、添加时间、信息哈希。
 - **做种与分享**：下载完成后继续做种，实时查看上下行速度和分享率。
@@ -32,7 +32,7 @@ Tide 由 **Electron + Vue 3 + TypeScript** 的桌面界面和 **Python 3.13 + li
 
 | 产物 | 用法 |
 | --- | --- |
-| `dist/Tide-Setup-0.1.0.exe` | NSIS 一键安装包（100,456,945 字节，SHA-256 `07CC69C33DB2114C3389DF5A14A2867A941ABEAED935BD6EC8B080EFA2990C3D`）。双击后自动安装到当前用户目录（`%LOCALAPPDATA%\Programs\tide`），并创建桌面和开始菜单快捷方式。本机已用交互模式完成安装验证。 |
+| `dist/Tide-Setup-0.1.0.exe` | NSIS 一键安装包（100,457,516 字节，SHA-256 `8CB8E6CD57C235068B8A9616AA2C21B0951CDE72494A5BAFB3821AD07F805C87`）。双击后自动安装到当前用户目录（`%LOCALAPPDATA%\Programs\tide`），并创建桌面和开始菜单快捷方式。安装流程已在本机用交互模式验证；修复后重新构建的打包产物以便携目录方式通过完整 E2E。 |
 | `dist/win-unpacked/Tide.exe` | 免安装目录版；整个 `win-unpacked` 文件夹需一起保留。 |
 
 系统要求：Windows 10/11 x64。首次打开若系统弹出未知发布者提示，是因为该本地构建**没有商业代码签名证书**，可选择「更多信息 → 仍要运行」。
@@ -108,7 +108,7 @@ pnpm dev          # electron-vite 开发模式
 | `pnpm build` | 生成 `out/`（main / preload / renderer） |
 | `pnpm e2e` | 先 `pnpm build`；启动真实 Electron 与本地做种器，驱动整个界面流程并把截图写入 `docs/screenshots/` |
 
-E2E 覆盖：设置下载目录 → 粘贴磁力并添加 → 看到真实进度 → 暂停 → 完全退出应用 → 重启后恢复原进度 → 继续完成 → 下载文件 SHA-256 校验 → 复制完整信息哈希 → 移除并删除文件 → 通过文件对话框添加 `.torrent` → 再次完成并校验 → 最终截图。
+E2E 覆盖：设置下载目录 → 粘贴磁力并添加 → 看到真实进度 → 暂停 → 完全退出应用 → 重启后恢复原进度并持续保持暂停 2.8 秒 → 点击继续后完成 → 下载文件 SHA-256 校验 → 复制完整信息哈希 → 移除并删除文件 → 通过文件对话框添加 `.torrent` → 再次完成并校验 → 最终截图。
 
 - 它会启动仅绑定 `127.0.0.1` 的临时 tracker 与一组 732,000 字节的测试文件，不访问外部种子。运行 `pnpm e2e` 前需已完成 `pnpm build` 且后端测试环境可用。
 - 当前自动化宿主会话若没有可用的系统剪贴板，E2E 会探测后用内存剪贴板替身，并明确记录日志；它仍验证界面按钮、主进程 `clipboard.writeText` 收到的完整 40 位哈希，以及「从剪贴板粘贴」的往返。正常桌面会话走系统剪贴板。
@@ -136,11 +136,12 @@ pnpm dist             # 同上，但输出 NSIS 安装包 → dist/Tide-Setup-0.
 
 ## 验证记录（2026-12-31）
 
-- `pnpm test:backend`：**13 passed**（真实 loopback libtorrent 播种/磁力/断点续传/暂停/限速/resume 等）。
+- `pnpm test:backend`：**13 passed**（真实 loopback libtorrent 播种/磁力/断点续传/暂停/限速/resume 等）。其中 `test_paused_state_survives_restart` 覆盖修复前会失败的回归场景：已暂停且下载过的任务重启后，经过多次会话状态更新仍保持暂停、进度不前进；显式调用 `resume` 后才继续增长。
 - `pnpm typecheck`：通过；`pnpm test`：**11 passed**；`pnpm build`：通过。
 - 断点续传压力回归：在修复「写盘完成前就请求保存 resume」的竞态后，断点恢复压力脚本 8/8 通过，单测连续重复 10 次通过；每次重启都恢复到 22.5%（9 个已完成片全部保留），没有从头重下。
-- 真实 Electron + Python 引擎 E2E：通过（磁力与种子文件两条链路均完成，SHA-256 全部匹配；重启后恢复到 13.4%，续传过程中最低进度仍为 13.4%，不从头重下）。
-- **最终安装版验证**：通过交互式安装器将最终构建安装到 `%LOCALAPPDATA%\Programs\tide`，桌面与开始菜单快捷方式均创建成功；安装目录中的内置引擎与源码 SHA-256 一致。以安装后的 `Tide.exe` 设置 `TIDE_PACKAGED_EXE` 跑完整 E2E：通过，重启前后进度均为 13.4%，磁力与 `.torrent` 两条下载链路、文件哈希、复制信息哈希、移除并删除文件全部验证成功；应用以 `isPackaged=true` 启动，使用内置 `resources/backend-dist` 引擎（libtorrent 2.1.3.0）。
+- 真实 Electron + Python 引擎 E2E（源码构建）：通过；重启后恢复到 13.4%，并保持暂停状态 2.8 秒不动，点击继续后最低进度仍为 13.4% 直至完成。
+- **暂停自动恢复修复的根因与验证**：libtorrent 默认同时设置 `paused` 和 `auto_managed`；把两者一起用于恢复已暂停任务时，auto-manager 在首次状态更新时会清除 `paused`，导致任务在用户未点击继续时自动开始。修复后，暂停任务恢复时移出自动管理队列，用户点继续时才重新加入。修复前新增回归断言可稳定复现失败，修复后通过。
+- **最终打包版验证（修复后）**：重新运行 `pnpm build`、`pnpm prepare:backend` 和 `electron-builder --win nsis` 生成最终安装包，源码、交付的 `backend-dist`、`dist/win-unpacked` 引擎副本 SHA-256 一致（`B33DE32C0FB1BA49C6FC2859A65E8280049172E0644891ED27E7B509E6D12844`）。将最终 `dist/win-unpacked` 复制到普通用户临时目录，以 `TIDE_PACKAGED_EXE` 运行完整 E2E：通过；重启后暂停任务在 2.8 秒观察窗口内保持 `paused=true`、进度 11.2% 不变，点击继续后最低进度仍为 11.2% 直至 100%。磁力与 `.torrent` 两条下载链路、文件哈希、复制信息哈希、移除并删除文件全部验证成功；应用以 `isPackaged=true` 启动，使用内置 `resources/backend-dist` 引擎（libtorrent 2.1.3.0）。更早的安装版验证确认过 `%LOCALAPPDATA%\Programs\tide` 路径、桌面与开始菜单快捷方式和内置引擎加载正常。
 - 构建环境限制：从 DSH 工作区直接启动复制出的 Electron 二进制会被宿主的 ACL/完整性问题拦截；因此本机截图/E2E 使用了可正常启动的 Electron 33 二进制，打包后的可运行性测试则安装在普通用户目录后进行。这不是应用逻辑差异。
 
 ---

@@ -88,12 +88,20 @@ def _magnet_display_name(uri: str) -> str | None:
 
 
 def _start_flags(paused: bool) -> int:
-    """Default flags minus the implicit pause, which libtorrent's defaults include."""
-    flags = int(lt.torrent_flags.default_flags) | int(lt.torrent_flags.auto_managed)
+    """Default flags, with auto-management disabled while the task is paused.
+
+    libtorrent's default flags combine ``paused`` and ``auto_managed``. Adding
+    a restored torrent with both lets the auto-manager clear ``paused`` on
+    its first update, silently starting a task the user had paused. Paused
+    tasks stay outside the auto-managed queue; resume() puts them back in it.
+    """
+    flags = int(lt.torrent_flags.default_flags)
     if paused:
         flags |= int(lt.torrent_flags.paused)
+        flags &= ~int(lt.torrent_flags.auto_managed)
     else:
         flags &= ~int(lt.torrent_flags.paused)
+        flags |= int(lt.torrent_flags.auto_managed)
     return flags
 
 
@@ -446,6 +454,7 @@ class TorrentEngine:
     # ------------------------------------------------------------------ control
     def pause(self, task_id: Any) -> dict[str, Any]:
         task = self._lookup(task_id)
+        task.handle.unset_flags(int(lt.torrent_flags.auto_managed))
         task.handle.pause()
         task.meta["paused"] = True
         self._persist_tasks()
@@ -454,6 +463,7 @@ class TorrentEngine:
 
     def resume(self, task_id: Any) -> dict[str, Any]:
         task = self._lookup(task_id)
+        task.handle.set_flags(int(lt.torrent_flags.auto_managed))
         task.handle.resume()
         task.meta["paused"] = False
         self._persist_tasks()

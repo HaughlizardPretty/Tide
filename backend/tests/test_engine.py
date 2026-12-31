@@ -145,19 +145,45 @@ def test_pause_and_resume(seeder_factory, engine_factory):
 
 
 def test_paused_state_survives_restart(seeder_factory, engine_factory):
-    seeder = seeder_factory()
+    seeder = seeder_factory({"film.bin": 512 * 1024})
     engine = engine_factory()
+    engine.update_settings({"download_limit_kb": 48})
     engine.add(torrent_path=str(seeder.torrent_path))
+    engine.connect_peer(seeder.id, "127.0.0.1", seeder.port)
+    wait_for_torrent(engine, seeder.id, lambda t: t["progress"] > 0.03 and t["state"] == "downloading")
+
     engine.pause(seeder.id)
-    wait_for_torrent(engine, seeder.id, lambda t: t["state"] == "paused")
+    paused = wait_for_torrent(engine, seeder.id, lambda t: t["state"] == "paused", what="paused state")
+    frozen = paused["progress"]
     engine.shutdown()
 
     restarted = engine_factory()
-    task = wait_for_torrent(restarted, seeder.id, lambda t: True)
-    assert task["state"] == "paused"
-    assert task["paused"] is True
+    restarted.connect_peer(seeder.id, "127.0.0.1", seeder.port)
+
+    # Restoring must not briefly show "paused" and then let libtorrent's
+    # auto-manager start the transfer again. Keep ticking the session for a
+    # few seconds: the bug only appeared after the first status update.
+    deadline = time.monotonic() + 2.5
+    while time.monotonic() < deadline:
+        task = wait_for_torrent(restarted, seeder.id, lambda t: True)
+        assert task["state"] == "paused", f"paused task started after restart: {task}"
+        assert task["paused"] is True
+        assert task["progress"] <= frozen + 0.03
+        time.sleep(0.1)
+
+    tasks = json.loads((restarted.data_dir / "tasks.json").read_text("utf-8"))
+    assert tasks[0]["paused"] is True
+
+    # It must still be possible for the user to explicitly start it again.
     restarted.resume(seeder.id)
     assert wait_for_torrent(restarted, seeder.id, lambda t: t["paused"] is False)
+    wait_for_torrent(
+        restarted,
+        seeder.id,
+        lambda t: t["progress"] > frozen + 0.03,
+        timeout=20,
+        what="download progress after explicit resume",
+    )
 
 
 def test_duplicate_and_invalid_inputs_are_rejected(seeder_factory, engine_factory):

@@ -315,6 +315,21 @@ async function main() {
       15000
     )
     log(`restored at ${(restored.progress * 100).toFixed(1)}% (saved ${(paused.progress * 100).toFixed(1)}%)`)
+    // Regression guard: a restored paused task must not be silently started
+    // by libtorrent's auto-manager after its first status update.
+    const pauseHoldDeadline = Date.now() + 2800
+    while (Date.now() < pauseHoldDeadline) {
+      const held = await waitForTask(
+        page,
+        info.id,
+        (task) => task.state === 'paused' && task.paused === true && task.progress >= paused.progress - 0.03,
+        'paused task to stay paused after relaunch',
+        5000
+      )
+      assert(held.progress >= paused.progress - 0.03, `Paused progress regressed after relaunch: ${held.progress}`)
+      await sleep(150)
+    }
+    log('restored paused state held for 2.8s without user action')
     await screenshot(page, '07-restored-after-restart.png')
 
     // --- open the drawer, resume, and wait for completion without restarting from zero ---
