@@ -145,4 +145,4 @@ pnpm dist             # 同上，但输出 NSIS 安装包 → dist/Tide-Setup-0.
 
 ---
 
-MIT © 2026 Tide
+Apache License 2.0 © 2026 Tide

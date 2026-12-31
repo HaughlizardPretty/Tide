@@ -5,7 +5,7 @@
   "description": "Tide — 静水流深的 BitTorrent 桌面下载器",
   "main": "./out/main/index.js",
   "author": "Tide",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "private": true,
   "scripts": {
     "dev": "electron-vite dev",
