@@ -1,0 +1,40 @@
+appId: com.tide.downloader
+productName: Tide
+copyright: Copyright © 2026 Tide
+
+directories:
+  buildResources: build
+  output: dist
+
+# The renderer, preload and main bundles are self-contained. The Python sidecar
+# is copied verbatim via extraResources below.
+files:
+  - out/**/*
+  - package.json
+asar: true
+npmRebuild: false
+# Reuse the Electron runtime already installed by pnpm. This avoids a second
+# 100+ MB download from GitHub during packaging (and works offline).
+electronDist: node_modules/electron/dist
+
+extraResources:
+  - from: backend-dist
+    to: backend-dist
+
+win:
+  icon: build/icon.ico
+  target:
+    - nsis
+  artifactName: Tide-Setup-${version}.${ext}
+
+nsis:
+  # The assisted install-mode page needs a build-time temp file that NSIS
+  # cannot create in some sandboxed build shells. A per-user one-click
+  # installer keeps the same Start Menu / desktop shortcuts reliably.
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Tide
+  uninstallDisplayName: Tide 本地下载器
+  deleteAppDataOnUninstall: false

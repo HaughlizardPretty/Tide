@@ -1,0 +1,148 @@
+# Tide · 本地下载器
+
+> 静水流深。一个从零搭建的 Windows BitTorrent 桌面下载器：支持磁力链接、`.torrent`、断点续传、暂停/继续、做种与本机限速。
+
+Tide 由 **Electron + Vue 3 + TypeScript** 的桌面界面和 **Python 3.13 + libtorrent 2.1.3** 的下载引擎组成。界面走「深海墨水 + 海玻璃」的暗色视觉风格，所有任务数据与文件都留在本机，没有云服务、遥测或账号。
+
+![Tide 完成任务后的主界面](docs/screenshots/11-final-library.png)
+
+## 功能
+
+- **两种入口**：粘贴/输入 `magnet:` 磁力链接，或通过文件对话框选择 `.torrent`；也可以把 `.torrent` 文件拖进窗口。
+- **真实 BitTorrent 引擎**：Python 侧进程持有 libtorrent session；DHT、本地节点发现与 tracker 由引擎处理。
+- **断点续传**：暂停、退出和周期性保存 libtorrent resume data（含种子元数据）；关闭整个应用后重新打开，任务进度仍在，可接着下载。
+- **任务控制**：暂停 / 继续、重新校验、移除任务（可选择同时删除本地文件）。
+- **任务详情**：进度、下载/上传速度、做种与连接数、分享率、剩余时间、文件列表、保存路径、添加时间、信息哈希。
+- **做种与分享**：下载完成后继续做种，实时查看上下行速度和分享率。
+- **本机设置**：更改默认下载目录、设置全局下载/上传限速（0 表示不限，1 MB/s = 1024 KB/s），即时生效。
+- **整理与查找**：按状态筛选任务，按名称或哈希搜索；复制完整信息哈希；在资源管理器中定位保存目录。
+- **键盘与无障碍**：自定义窗口控件、可见焦点、`Ctrl+,` 打开设置、`Ctrl+F` 搜索、`Esc` 关闭浮层，尊重 `prefers-reduced-motion`。
+
+| 添加磁力链接 | 设置与限速 |
+| --- | --- |
+| ![添加磁力链接](docs/screenshots/03-add-magnet.png) | ![偏好设置](docs/screenshots/02-settings.png) |
+
+| 下载中 | 暂停并保留进度 | 重启后自动恢复 |
+| --- | --- | --- |
+| ![下载中](docs/screenshots/04-downloading.png) | ![暂停](docs/screenshots/05-paused.png) | ![重启恢复](docs/screenshots/07-restored-after-restart.png) |
+
+## 直接运行
+
+构建产物位于 `dist/`：
+
+| 产物 | 用法 |
+| --- | --- |
+| `dist/Tide-Setup-0.1.0.exe` | NSIS 一键安装包（100,456,945 字节，SHA-256 `07CC69C33DB2114C3389DF5A14A2867A941ABEAED935BD6EC8B080EFA2990C3D`）。双击后自动安装到当前用户目录（`%LOCALAPPDATA%\Programs\tide`），并创建桌面和开始菜单快捷方式。本机已用交互模式完成安装验证。 |
+| `dist/win-unpacked/Tide.exe` | 免安装目录版；整个 `win-unpacked` 文件夹需一起保留。 |
+
+系统要求：Windows 10/11 x64。首次打开若系统弹出未知发布者提示，是因为该本地构建**没有商业代码签名证书**，可选择「更多信息 → 仍要运行」。
+
+> 提示：在本自动化的 DSH 宿主会话里，静默参数 `/S` 启动安装器会在 NSIS 的 `System.dll` 中崩溃；直接双击、走默认交互安装（本项目为 oneClick 安装器）则已成功安装。正常桌面环境请直接双击安装包。
+
+数据默认位于 `%APPDATA%\Tide`（设置、任务记录、resume 数据与 `logs/engine.log`）；默认下载目录为系统下载文件夹下的 `Tide`，可在「设置」里修改。
+
+## 架构
+
+```
+renderer (Vue 3 + Pinia)
+   │  window.tide：仅暴露白名单方法（contextIsolation + sandbox）
+preload
+   │  IPC invoke / event
+main (Electron 33 + TypeScript)
+   │  stdin/stdout：每行一个 JSON 请求 / 响应 / state 事件（约 500ms 一次快照）
+Python sidecar：python -m tide_backend
+   └─ libtorrent 2.1.3（真实 session、续传、做种、限速）
+```
+
+- `src/main/backend-bridge.ts` 负责拉起、守护侧进程，并在异常退出时按退避策略重启；退出前请求保存 resume。
+- `backend/tide_backend/engine.py` 封装 libtorrent；`store.py` 原子写入 JSON；`protocol.py` 做行分隔 JSON 协议分发。
+- `src/renderer/src/` 是 Pinia store、纯函数工具与 Vue 组件；不直接接触 Node 或 Python。
+- 打包时 `scripts/prepare-backend.mjs` 将便携 CPython、libtorrent、后端源码组装到 `backend-dist/`，并作为 `resources/backend-dist` 随应用分发；最终用户不需要另装 Python。
+
+### 目录
+
+```
+tide/
+├─ src/
+│  ├─ main/          Electron 主进程、后端桥、IPC
+│  ├─ preload/       contextBridge 白名单 API
+│  ├─ shared/        主进程与渲染层共享的 TypeScript 类型/接口
+│  └─ renderer/      Vue 界面：components / stores / lib / styles
+├─ backend/
+│  ├─ tide_backend/  引擎、存储、协议、__main__
+│  └─ tests/         pytest：真实本机 libtorrent 做种/下载
+├─ scripts/          后端测试、E2E、后端组装
+├─ build/            图标资源
+├─ docs/
+│  ├─ superpowers/   设计记录、实施计划
+│  └─ screenshots/   真机 E2E 截图
+├─ electron-builder.yml
+└─ electron.vite.config.ts
+```
+
+## 从源码开发
+
+前置：Node.js 20+、pnpm（本项目在 Node 24 / pnpm 12 上验证）、[uv](https://docs.astral.sh/uv/)（管理 Python 3.13）。
+
+在 PowerShell 中：
+
+```powershell
+cd tide
+pnpm install
+
+# 安装/准备 Python 3.13，并在 backend/.venv 安装 libtorrent 与 pytest
+uv python install 3.13
+uv venv backend\.venv --python 3.13
+uv pip install --python backend\.venv\Scripts\python.exe -r backend\requirements-dev.txt
+
+pnpm dev          # electron-vite 开发模式
+```
+
+常用检查：
+
+| 命令 | 说明 |
+| --- | --- |
+| `pnpm typecheck` | `tsc`（main/preload）+ `vue-tsc`（renderer） |
+| `pnpm test` | Vitest 纯函数测试（格式/速率/ETA/筛选） |
+| `pnpm test:backend` | 用 `backend/.venv` 跑 pytest：本地真实 libtorrent 做种↔下载 |
+| `pnpm build` | 生成 `out/`（main / preload / renderer） |
+| `pnpm e2e` | 先 `pnpm build`；启动真实 Electron 与本地做种器，驱动整个界面流程并把截图写入 `docs/screenshots/` |
+
+E2E 覆盖：设置下载目录 → 粘贴磁力并添加 → 看到真实进度 → 暂停 → 完全退出应用 → 重启后恢复原进度 → 继续完成 → 下载文件 SHA-256 校验 → 复制完整信息哈希 → 移除并删除文件 → 通过文件对话框添加 `.torrent` → 再次完成并校验 → 最终截图。
+
+- 它会启动仅绑定 `127.0.0.1` 的临时 tracker 与一组 732,000 字节的测试文件，不访问外部种子。运行 `pnpm e2e` 前需已完成 `pnpm build` 且后端测试环境可用。
+- 当前自动化宿主会话若没有可用的系统剪贴板，E2E 会探测后用内存剪贴板替身，并明确记录日志；它仍验证界面按钮、主进程 `clipboard.writeText` 收到的完整 40 位哈希，以及「从剪贴板粘贴」的往返。正常桌面会话走系统剪贴板。
+- 需要指定其它 Electron 可执行文件时设 `TIDE_ELECTRON_EXE`；用已打包应用跑同一套 E2E 时设 `TIDE_PACKAGED_EXE` 指向 `Tide.exe`（已用它验证过安装目录版加载内置引擎）。
+
+## 打包
+
+```powershell
+pnpm prepare:backend   # 复制便携 Python + libtorrent + 后端 → backend-dist/
+pnpm dist:dir          # prepare:backend + build + electron-builder --win dir → dist/win-unpacked
+pnpm dist             # 同上，但输出 NSIS 安装包 → dist/Tide-Setup-0.1.0.exe
+```
+
+- `electron-builder.yml` 的 `electronDist` 指向 `node_modules/electron/dist`，复用 pnpm 已安装的 Electron 33.4.11，不重复下载 Electron 压缩包。
+- 设备上没有全局缓存的 NSIS/winCodeSign 工具时，electron-builder 首次打包会自动下载；网络受限时可设 `ELECTRON_BUILDER_BINARIES_MIRROR` 指向镜像，并把 `ELECTRON_BUILDER_CACHE` 设到一个有写权限的目录。
+- 生成 NSIS 安装包需要 electron-builder 的 NSIS 工具；它也会把已组装好的 `backend-dist` 一起打进安装目录。
+
+## 边界与已知限制
+
+- 仅支持 Windows x64；未构建 macOS / Linux 版本。
+- 未实现代理、私有 tracker 登录/Cookie、单任务选择性下载文件、UPnP/NAT-PMP 面板、计划任务或 RSS。
+- 速度取决于种子健康度、tracker/DHT 可达性与网络环境；与其它 BT 客户端一样，公网做种的可连接性会影响速度。请只下载和分享你有权获取的内容。
+- 当前构建未签名、未做自动更新；项目仍在早期版本（0.1.0），重要数据请自行备份。
+- 应用本身不包含内容搜索或任何第三方加速服务。
+
+## 验证记录（2026-12-31）
+
+- `pnpm test:backend`：**13 passed**（真实 loopback libtorrent 播种/磁力/断点续传/暂停/限速/resume 等）。
+- `pnpm typecheck`：通过；`pnpm test`：**11 passed**；`pnpm build`：通过。
+- 断点续传压力回归：在修复「写盘完成前就请求保存 resume」的竞态后，断点恢复压力脚本 8/8 通过，单测连续重复 10 次通过；每次重启都恢复到 22.5%（9 个已完成片全部保留），没有从头重下。
+- 真实 Electron + Python 引擎 E2E：通过（磁力与种子文件两条链路均完成，SHA-256 全部匹配；重启后恢复到 13.4%，续传过程中最低进度仍为 13.4%，不从头重下）。
+- **最终安装版验证**：通过交互式安装器将最终构建安装到 `%LOCALAPPDATA%\Programs\tide`，桌面与开始菜单快捷方式均创建成功；安装目录中的内置引擎与源码 SHA-256 一致。以安装后的 `Tide.exe` 设置 `TIDE_PACKAGED_EXE` 跑完整 E2E：通过，重启前后进度均为 13.4%，磁力与 `.torrent` 两条下载链路、文件哈希、复制信息哈希、移除并删除文件全部验证成功；应用以 `isPackaged=true` 启动，使用内置 `resources/backend-dist` 引擎（libtorrent 2.1.3.0）。
+- 构建环境限制：从 DSH 工作区直接启动复制出的 Electron 二进制会被宿主的 ACL/完整性问题拦截；因此本机截图/E2E 使用了可正常启动的 Electron 33 二进制，打包后的可运行性测试则安装在普通用户目录后进行。这不是应用逻辑差异。
+
+---
+
+MIT © 2026 Tide

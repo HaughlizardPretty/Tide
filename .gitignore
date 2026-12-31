@@ -1,0 +1,15 @@
+node_modules/
+out/
+dist/
+backend-dist/
+.scratch/
+.python/
+.uv-cache/
+.npm-cache/
+backend/.venv/
+backend/.pytest_cache/
+backend/pytest-cache-files-*/
+*.log
+__pycache__/
+*.pyc
+.DS_Store

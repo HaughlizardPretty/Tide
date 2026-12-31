@@ -1,0 +1,40 @@
+{
+  "name": "tide",
+  "productName": "Tide",
+  "version": "0.1.0",
+  "description": "Tide — 静水流深的 BitTorrent 桌面下载器",
+  "main": "./out/main/index.js",
+  "author": "Tide",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
+    "typecheck:web": "vue-tsc --noEmit -p tsconfig.web.json --composite false",
+    "typecheck": "pnpm typecheck:node && pnpm typecheck:web",
+    "test": "vitest run",
+    "test:backend": "node scripts/run-backend-tests.mjs",
+    "e2e": "node scripts/dev-e2e.mjs",
+    "prepare:backend": "node scripts/prepare-backend.mjs",
+    "dist:dir": "pnpm prepare:backend && electron-vite build && electron-builder --win dir",
+    "dist": "pnpm prepare:backend && electron-vite build && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "@vue/tsconfig": "^0.7.0",
+    "electron": "33.4.11",
+    "electron-builder": "^25.1.8",
+    "electron-vite": "^2.3.0",
+    "lucide-vue-next": "^0.468.0",
+    "pinia": "^4.1.0",
+    "playwright-core": "^1.49.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8",
+    "vue": "^3.5.45",
+    "vue-tsc": "^3.3.14"
+  }
+}
