@@ -137,7 +137,7 @@ const hasConnectionIssue = computed(
   min-height: 0;
   padding: 24px 13px 16px 15px;
   border-right: 1px solid rgba(156, 220, 203, 0.075);
-  background: linear-gradient(180deg, rgba(9, 23, 20, 0.55) 0%, rgba(5, 13, 11, 0.22) 100%);
+  background: rgba(7, 17, 15, 0.72);
 }
 
 .sidebar-scroll {
@@ -199,7 +199,7 @@ const hasConnectionIssue = computed(
 
 .nav-item.active {
   border-color: rgba(126, 220, 197, 0.11);
-  background: linear-gradient(90deg, rgba(126, 220, 197, 0.16) 0%, rgba(126, 220, 197, 0.035) 100%);
+  background: rgba(126, 220, 197, 0.1);
   color: var(--mint-bright);
 }
 
@@ -215,7 +215,7 @@ const hasConnectionIssue = computed(
   width: 3px;
   border-radius: 99px;
   background: var(--mint);
-  box-shadow: 0 0 13px rgba(126, 220, 197, 0.65);
+  background: var(--mint);
   content: '';
 }
 
@@ -270,7 +270,7 @@ const hasConnectionIssue = computed(
   flex: none;
   width: 20px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(156, 220, 203, 0.35));
+  background: var(--line-strong);
 }
 
 .sidebar-footer {
@@ -282,8 +282,7 @@ const hasConnectionIssue = computed(
   padding: 13px 13px 12px;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: linear-gradient(160deg, rgba(19, 44, 37, 0.58) 0%, rgba(8, 22, 18, 0.52) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  background: rgba(13, 31, 26, 0.72);
 }
 
 .engine-top {
@@ -314,7 +313,7 @@ const hasConnectionIssue = computed(
 
 .engine-card.is-ready .engine-dot {
   background: var(--mint);
-  box-shadow: 0 0 0 3px rgba(126, 220, 197, 0.12), 0 0 10px rgba(126, 220, 197, 0.55);
+  box-shadow: 0 0 0 3px rgba(126, 220, 197, 0.12);
 }
 
 .engine-card.is-ready .engine-state {
@@ -329,7 +328,7 @@ const hasConnectionIssue = computed(
 
 .engine-card.is-failed .engine-dot {
   background: var(--rose);
-  box-shadow: 0 0 8px rgba(238, 146, 133, 0.5);
+  box-shadow: none;
 }
 
 .engine-card.is-failed .engine-state {

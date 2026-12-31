@@ -12,9 +12,11 @@
   --line-strong: rgba(156, 220, 203, 0.18);
   --line-bright: rgba(156, 220, 203, 0.3);
   --text: #e9f4f0;
-  --text-soft: #aec6be;
-  --text-muted: #7a978e;
-  --text-faint: #557067;
+  --text-soft: #b6cdc5;
+  --text-muted: #93afa6;
+  /* Even the quietest text clears WCAG AA (>= 4.5:1) on our darkest surfaces. */
+  --text-faint: #7f9c92;
+  --focus-ring: #9aecda;
   --mint: #7edcc5;
   --mint-bright: #b4f5e5;
   --mint-deep: #2f9581;

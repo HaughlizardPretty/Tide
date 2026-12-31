@@ -94,7 +94,7 @@ function onCardKeydown(event: KeyboardEvent): void {
           tabindex="-1"
           @keydown="onCardKeydown"
         >
-          <header class="modal-head">
+          <div class="modal-head">
             <div class="modal-heading">
               <span class="modal-icon">
                 <slot name="icon" />
@@ -114,15 +114,15 @@ function onCardKeydown(event: KeyboardEvent): void {
             >
               <X :size="18" :stroke-width="1.8" />
             </button>
-          </header>
+          </div>
 
           <div class="modal-body">
             <slot />
           </div>
 
-          <footer v-if="$slots.footer" class="modal-footer">
+          <div v-if="$slots.footer" class="modal-footer">
             <slot name="footer" />
-          </footer>
+          </div>
         </section>
       </div>
     </Transition>
@@ -138,8 +138,7 @@ function onCardKeydown(event: KeyboardEvent): void {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(1, 7, 6, 0.67);
-  backdrop-filter: blur(10px);
+  background: rgba(1, 7, 6, 0.8);
   -webkit-app-region: no-drag;
 }
 
@@ -149,14 +148,10 @@ function onCardKeydown(event: KeyboardEvent): void {
   width: min(100%, 540px);
   max-height: calc(100vh - 48px);
   overflow: hidden;
-  border: 1px solid rgba(164, 229, 212, 0.15);
-  border-radius: 24px;
-  background:
-    radial-gradient(420px 190px at 0% 0%, rgba(84, 177, 157, 0.13), transparent 70%),
-    linear-gradient(180deg, #10231e 0%, #0a1714 100%);
-  box-shadow:
-    0 36px 100px -28px rgba(0, 0, 0, 0.82),
-    inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  background: #0d1d19;
+  box-shadow: 0 24px 56px -28px rgba(0, 0, 0, 0.8);
 }
 
 .modal-lg {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Download, Search, X } from 'lucide-vue-next'
 import TitleBar from '@/components/TitleBar.vue'
 import Sidebar from '@/components/Sidebar.vue'
@@ -19,6 +19,31 @@ const ui = useUiStore()
 const searchRef = ref<HTMLInputElement | null>(null)
 const dragActive = ref(false)
 let dragDepth = 0
+let lastRowTrigger: HTMLElement | null = null
+
+watch(
+  () => store.selectedId,
+  (id, previous) => {
+    if (id) {
+      const active = document.activeElement
+      if (active instanceof HTMLElement && active.classList.contains('row-select')) {
+        lastRowTrigger = active
+      }
+      void nextTick(() => {
+        const drawer = document.getElementById('torrent-details')
+        const closeButton = drawer?.querySelector<HTMLElement>('.drawer-close')
+        ;(closeButton ?? drawer)?.focus()
+      })
+      return
+    }
+    if (!previous) return
+    void nextTick(() => {
+      if (lastRowTrigger?.isConnected) lastRowTrigger.focus()
+      else searchRef.value?.focus()
+      lastRowTrigger = null
+    })
+  }
+)
 
 const pageTitle = computed(() => (store.filter === 'all' ? '下载队列' : store.filterTitle))
 
@@ -213,11 +238,11 @@ onBeforeUnmount(() => {
             <TransitionGroup
               v-if="store.visibleTorrents.length > 0"
               name="task"
-              tag="div"
+              tag="ul"
               class="task-list"
               aria-label="任务列表"
             >
-              <div
+              <li
                 v-for="task in store.visibleTorrents"
                 :key="task.id"
                 class="task-list-item"
@@ -227,7 +252,7 @@ onBeforeUnmount(() => {
                   :selected="store.selectedId === task.id"
                   @select="store.select"
                 />
-              </div>
+              </li>
             </TransitionGroup>
 
             <EmptyState
@@ -288,19 +313,12 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100vh;
   overflow: hidden;
-  background:
-    radial-gradient(1000px 640px at 78% -18%, rgba(66, 142, 124, 0.16) 0%, transparent 62%),
-    radial-gradient(800px 560px at 98% 112%, rgba(53, 112, 128, 0.13) 0%, transparent 62%),
-    linear-gradient(152deg, #07130f 0%, #050d0b 52%, #071411 100%);
+  background: #06100d;
   isolation: isolate;
 }
 
 .ambient {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
+  display: none;
 }
 
 .orb {
@@ -370,7 +388,9 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-height: 0;
+  /* Let the library keep its intrinsic height on short windows; the page
+     scrolls instead of letting the empty state cover the footer. */
+  min-height: auto;
   margin-top: 21px;
 }
 
@@ -536,6 +556,9 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .task-list-item {
@@ -585,7 +608,7 @@ onBeforeUnmount(() => {
 }
 
 .foot-motto {
-  color: rgba(120, 151, 142, 0.8);
+  color: var(--text-faint);
 }
 
 .drawer-enter-active,
@@ -609,8 +632,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   padding: 28px;
-  background: rgba(2, 10, 8, 0.72);
-  backdrop-filter: blur(8px);
+  background: rgba(2, 10, 8, 0.86);
   -webkit-app-region: no-drag;
   pointer-events: none;
 }
@@ -623,13 +645,9 @@ onBeforeUnmount(() => {
   width: min(500px, 100%);
   padding: 42px 30px 35px;
   border: 1px dashed rgba(126, 220, 197, 0.48);
-  border-radius: 26px;
-  background:
-    radial-gradient(380px 200px at 50% 0%, rgba(126, 220, 197, 0.16), transparent 70%),
-    rgba(10, 27, 23, 0.93);
-  box-shadow:
-    0 34px 90px -28px rgba(0, 0, 0, 0.9),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border-radius: 20px;
+  background: #0b1b17;
+  box-shadow: 0 24px 56px -28px rgba(0, 0, 0, 0.85);
   text-align: center;
 }
 
@@ -640,10 +658,10 @@ onBeforeUnmount(() => {
   width: 66px;
   height: 66px;
   margin-bottom: 11px;
-  border: 1px solid rgba(126, 220, 197, 0.25);
-  border-radius: 22px;
-  background: linear-gradient(150deg, rgba(126, 220, 197, 0.21), rgba(126, 220, 197, 0.06));
-  box-shadow: 0 0 0 10px rgba(126, 220, 197, 0.04);
+  border: 1px solid rgba(126, 220, 197, 0.3);
+  border-radius: 16px;
+  background: rgba(126, 220, 197, 0.1);
+  box-shadow: none;
   color: var(--mint);
 }
 

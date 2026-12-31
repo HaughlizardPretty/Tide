@@ -208,7 +208,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <aside class="drawer" :class="`tone-${meta.tone}`" aria-label="任务详情">
+  <aside id="torrent-details" class="drawer" :class="`tone-${meta.tone}`" aria-label="任务详情" tabindex="-1">
     <header class="drawer-head">
       <div class="drawer-title-row">
         <span class="state-badge" aria-hidden="true">
@@ -517,13 +517,9 @@ onBeforeUnmount(() => {
   width: 358px;
   overflow: hidden;
   border: 1px solid rgba(164, 229, 212, 0.15);
-  border-radius: 24px;
-  background:
-    radial-gradient(320px 170px at 12% 0%, rgba(84, 177, 157, 0.11), transparent 70%),
-    linear-gradient(180deg, #10231e 0%, #091512 100%);
-  box-shadow:
-    0 32px 80px -26px rgba(0, 0, 0, 0.82),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border-radius: 20px;
+  background: #0d1e19;
+  box-shadow: 0 22px 48px -30px rgba(0, 0, 0, 0.8);
 }
 
 .drawer.tone-sea {
@@ -706,8 +702,7 @@ onBeforeUnmount(() => {
 .progress-fill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, rgba(60, 131, 117, 0.62) 0%, var(--drawer-accent) 100%);
-  box-shadow: 0 0 14px -2px var(--drawer-accent);
+  background: var(--drawer-accent);
   transition: width 0.5s var(--ease-out);
 }
 

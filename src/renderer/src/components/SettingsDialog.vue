@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import {
   CircleAlert,
   FolderOpen,
@@ -28,6 +28,7 @@ const uploadLimit = ref('0')
 const busy = ref(false)
 const picking = ref(false)
 const error = ref('')
+const errorField = ref<'dir' | 'download' | 'upload' | ''>('')
 
 watch(
   () => props.open,
@@ -40,6 +41,7 @@ watch(
     busy.value = false
     picking.value = false
     error.value = ''
+    errorField.value = ''
   }
 )
 
@@ -85,19 +87,26 @@ async function save(): Promise<void> {
   const dir = downloadDir.value.trim()
   if (!dir) {
     error.value = '请填写默认下载目录'
+    errorField.value = 'dir'
+    void nextTick(() => document.getElementById('settings-dir')?.focus())
     return
   }
   const down = parseLimit(downloadLimit.value)
   if (down === null) {
     error.value = `下载速度上限应为 0 到 ${MAX_LIMIT_KB} 之间的整数（单位 KB/s）`
+    errorField.value = 'download'
+    void nextTick(() => document.getElementById('settings-download-limit')?.focus())
     return
   }
   const up = parseLimit(uploadLimit.value)
   if (up === null) {
     error.value = `上传速度上限应为 0 到 ${MAX_LIMIT_KB} 之间的整数（单位 KB/s）`
+    errorField.value = 'upload'
+    void nextTick(() => document.getElementById('settings-upload-limit')?.focus())
     return
   }
 
+  errorField.value = ''
   busy.value = true
   try {
     await store.updateSettings({
@@ -144,7 +153,10 @@ async function save(): Promise<void> {
             spellcheck="false"
             autocomplete="off"
             :disabled="busy"
-            @input="error = ''"
+            :aria-invalid="errorField === 'dir' ? 'true' : undefined"
+            :aria-errormessage="errorField === 'dir' ? 'settings-form-error' : undefined"
+            :aria-describedby="errorField === 'dir' ? 'settings-dir-hint settings-form-error' : 'settings-dir-hint'"
+            @input="error = ''; errorField = ''"
           />
           <button
             class="btn btn-secondary browse-button"
@@ -157,7 +169,7 @@ async function save(): Promise<void> {
             浏览
           </button>
         </div>
-        <p class="field-hint">已有任务会继续保存在各自原来的位置，不受这项修改影响。</p>
+        <p id="settings-dir-hint" class="field-hint">已有任务会继续保存在各自原来的位置，不受这项修改影响。</p>
       </section>
 
       <section class="settings-section">
@@ -181,12 +193,15 @@ async function save(): Promise<void> {
                 inputmode="numeric"
                 autocomplete="off"
                 :disabled="busy"
+                :aria-invalid="errorField === 'download' ? 'true' : undefined"
+                :aria-errormessage="errorField === 'download' ? 'settings-form-error' : undefined"
+                :aria-describedby="errorField === 'download' ? 'settings-limits-hint settings-form-error' : 'settings-limits-hint'"
                 @keydown.enter.prevent="save"
-                @input="error = ''"
+                @input="error = ''; errorField = ''"
               />
               <span class="input-unit">KB/s</span>
             </div>
-            <div class="preset-row" aria-label="下载速度预设">
+            <div class="preset-row" role="group" aria-label="下载速度预设">
               <button
                 v-for="preset in LIMIT_PRESETS"
                 :key="preset"
@@ -194,7 +209,8 @@ async function save(): Promise<void> {
                 :class="{ active: presetClass(downloadLimit, preset) }"
                 type="button"
                 :disabled="busy"
-                @click="downloadLimit = String(preset); error = ''"
+                :aria-pressed="presetClass(downloadLimit, preset)"
+                @click="downloadLimit = String(preset); error = ''; errorField = ''"
               >
                 {{ limitName(preset) }}
               </button>
@@ -212,12 +228,15 @@ async function save(): Promise<void> {
                 inputmode="numeric"
                 autocomplete="off"
                 :disabled="busy"
+                :aria-invalid="errorField === 'upload' ? 'true' : undefined"
+                :aria-errormessage="errorField === 'upload' ? 'settings-form-error' : undefined"
+                :aria-describedby="errorField === 'upload' ? 'settings-limits-hint settings-form-error' : 'settings-limits-hint'"
                 @keydown.enter.prevent="save"
-                @input="error = ''"
+                @input="error = ''; errorField = ''"
               />
               <span class="input-unit">KB/s</span>
             </div>
-            <div class="preset-row" aria-label="上传速度预设">
+            <div class="preset-row" role="group" aria-label="上传速度预设">
               <button
                 v-for="preset in LIMIT_PRESETS"
                 :key="preset"
@@ -225,17 +244,18 @@ async function save(): Promise<void> {
                 :class="{ active: presetClass(uploadLimit, preset) }"
                 type="button"
                 :disabled="busy"
-                @click="uploadLimit = String(preset); error = ''"
+                :aria-pressed="presetClass(uploadLimit, preset)"
+                @click="uploadLimit = String(preset); error = ''; errorField = ''"
               >
                 {{ limitName(preset) }}
               </button>
             </div>
           </div>
         </div>
-        <p class="field-hint">限制只作用于本机 Tide，不会修改路由器或运营商设置。1 MB/s = 1024 KB/s。</p>
+        <p id="settings-limits-hint" class="field-hint">限制只作用于本机 Tide，不会修改路由器或运营商设置。1 MB/s = 1024 KB/s。</p>
       </section>
 
-      <p v-if="error" class="form-error" role="alert">
+      <p v-if="error" id="settings-form-error" class="form-error" role="alert">
         <CircleAlert :size="15" :stroke-width="1.9" aria-hidden="true" />
         <span>{{ error }}</span>
       </p>

@@ -66,10 +66,7 @@ function iconFor(kind: ToastKind): Component {
   border: 1px solid rgba(156, 220, 203, 0.15);
   border-radius: 14px;
   background: rgba(11, 27, 23, 0.95);
-  box-shadow:
-    0 22px 44px -24px rgba(0, 0, 0, 0.8),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(18px);
+  box-shadow: 0 18px 36px -24px rgba(0, 0, 0, 0.8);
   color: var(--text);
   font-size: 13px;
   line-height: 1.55;

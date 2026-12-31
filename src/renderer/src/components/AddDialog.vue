@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import {
   CircleAlert,
   ClipboardPaste,
@@ -66,6 +66,20 @@ function switchMode(next: AddMode): void {
   error.value = ''
 }
 
+function onTabKeydown(event: KeyboardEvent, current: AddMode): void {
+  const tabs: AddMode[] = ['magnet', 'file']
+  const index = tabs.indexOf(current)
+  let next: AddMode | undefined
+  if (event.key === 'ArrowRight') next = tabs[(index + 1) % tabs.length]
+  else if (event.key === 'ArrowLeft') next = tabs[(index + tabs.length - 1) % tabs.length]
+  else if (event.key === 'Home') next = tabs[0]
+  else if (event.key === 'End') next = tabs[tabs.length - 1]
+  if (!next) return
+  event.preventDefault()
+  switchMode(next)
+  void nextTick(() => document.getElementById(`add-tab-${next}`)?.focus())
+}
+
 async function pasteMagnet(): Promise<void> {
   try {
     const text = await window.tide.system.readText()
@@ -121,6 +135,7 @@ async function submit(): Promise<void> {
     const uri = magnet.value.trim()
     if (!/^magnet:\?/i.test(uri)) {
       error.value = '请输入以 magnet:? 开头的磁力链接'
+      void nextTick(() => document.getElementById('add-magnet')?.focus())
       return
     }
     busy.value = true
@@ -166,11 +181,15 @@ async function submit(): Promise<void> {
 
     <div class="source-tabs" role="tablist" aria-label="添加方式">
       <button
+        id="add-tab-magnet"
         class="source-tab"
         :class="{ active: mode === 'magnet' }"
         type="button"
         role="tab"
         :aria-selected="mode === 'magnet'"
+        :tabindex="mode === 'magnet' ? 0 : -1"
+        aria-controls="add-panel-magnet"
+        @keydown="onTabKeydown($event, 'magnet')"
         :disabled="busy"
         @click="switchMode('magnet')"
       >
@@ -178,11 +197,15 @@ async function submit(): Promise<void> {
         磁力链接
       </button>
       <button
+        id="add-tab-file"
         class="source-tab"
         :class="{ active: mode === 'file' }"
         type="button"
         role="tab"
         :aria-selected="mode === 'file'"
+        :tabindex="mode === 'file' ? 0 : -1"
+        aria-controls="add-panel-file"
+        @keydown="onTabKeydown($event, 'file')"
         :disabled="busy"
         @click="switchMode('file')"
       >
@@ -192,7 +215,13 @@ async function submit(): Promise<void> {
     </div>
 
     <form class="add-form" @submit.prevent="submit">
-      <section v-if="mode === 'magnet'" class="form-section">
+      <section
+        v-if="mode === 'magnet'"
+        id="add-panel-magnet"
+        class="form-section"
+        role="tabpanel"
+        aria-labelledby="add-tab-magnet"
+      >
         <div class="field-label">
           <label for="add-magnet">磁力链接</label>
           <button
@@ -214,14 +243,23 @@ async function submit(): Promise<void> {
           spellcheck="false"
           autocomplete="off"
           :disabled="busy"
+          :aria-invalid="error ? 'true' : undefined"
+          :aria-errormessage="error ? 'add-form-error' : undefined"
+          :aria-describedby="error ? 'add-magnet-hint add-form-error' : 'add-magnet-hint'"
           @keydown.ctrl.enter.prevent="submit"
           @keydown.meta.enter.prevent="submit"
           @input="error = ''"
         ></textarea>
-        <p class="field-hint">Tide 会直接连接 DHT 与节点。完整磁力链接通常含有 xt 与 dn 参数。</p>
+        <p id="add-magnet-hint" class="field-hint">Tide 会直接连接 DHT 与节点。完整磁力链接通常含有 xt 与 dn 参数。</p>
       </section>
 
-      <section v-else class="form-section">
+      <section
+        v-else
+        id="add-panel-file"
+        class="form-section"
+        role="tabpanel"
+        aria-labelledby="add-tab-file"
+      >
         <div class="field-label">
           <span>种子文件</span>
           <span class="label-note">.torrent</span>
@@ -244,13 +282,16 @@ async function submit(): Promise<void> {
             class="btn btn-secondary file-button"
             type="button"
             :disabled="busy || picking"
+            :aria-invalid="error ? 'true' : undefined"
+            :aria-errormessage="error ? 'add-form-error' : undefined"
+            :aria-describedby="error ? 'add-file-hint add-form-error' : 'add-file-hint'"
             @click="pickTorrentFile"
           >
             <FolderOpen :size="15" :stroke-width="1.9" aria-hidden="true" />
             {{ filePath ? '更换' : '选择文件' }}
           </button>
         </div>
-        <p class="field-hint">也可以直接把 .torrent 文件拖进主窗口，再确认保存位置。</p>
+        <p id="add-file-hint" class="field-hint">也可以直接把 .torrent 文件拖进主窗口，再确认保存位置。</p>
       </section>
 
       <section class="form-section">
@@ -283,7 +324,7 @@ async function submit(): Promise<void> {
         </div>
       </section>
 
-      <p v-if="error" class="form-error" role="alert">
+      <p v-if="error" id="add-form-error" class="form-error" role="alert">
         <CircleAlert :size="15" :stroke-width="1.9" aria-hidden="true" />
         <span>{{ error }}</span>
       </p>

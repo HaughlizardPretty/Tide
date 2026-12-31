@@ -101,7 +101,7 @@ const coreIcon = computed<Component>(() => {
   padding: 20px 24px 36px;
   border: 1px dashed rgba(156, 220, 203, 0.13);
   border-radius: 22px;
-  background: linear-gradient(180deg, rgba(15, 36, 30, 0.36) 0%, rgba(6, 16, 13, 0.16) 100%);
+  background: rgba(12, 29, 24, 0.42);
   text-align: center;
 }
 
@@ -128,7 +128,7 @@ const coreIcon = computed<Component>(() => {
   left: 50%;
   width: 230px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(126, 220, 197, 0.24), transparent);
+  background: rgba(126, 220, 197, 0.16);
   transform: translateX(-50%);
   content: '';
 }
@@ -173,12 +173,8 @@ const coreIcon = computed<Component>(() => {
   margin: -26px 0 0 -26px;
   border: 1px solid color-mix(in srgb, var(--empty-accent) 30%, transparent);
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.13), transparent 55%),
-    rgba(14, 38, 32, 0.92);
-  box-shadow:
-    0 0 0 8px color-mix(in srgb, var(--empty-accent) 7%, transparent),
-    0 14px 34px -14px color-mix(in srgb, var(--empty-accent) 55%, transparent);
+  background: #10251f;
+  box-shadow: 0 0 0 6px rgba(126, 220, 197, 0.045);
   color: var(--empty-accent);
 }
 

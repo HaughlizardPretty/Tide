@@ -107,14 +107,18 @@ async function toggleTask(): Promise<void> {
   <article
     class="torrent-row"
     :class="[`tone-${meta.tone}`, { selected, 'is-live': isActive }]"
-    role="button"
-    tabindex="0"
-    :aria-label="`${task.name}，${meta.label}，${primaryText}`"
-    :aria-pressed="selected"
-    @click="selectTask"
-    @keydown.enter.prevent="selectTask"
-    @keydown.space.prevent="selectTask"
   >
+    <!-- A sibling overlay, never a wrapper around the pause/resume button:
+         the whole card stays clickable without nesting interactive controls. -->
+    <button
+      class="row-select"
+      type="button"
+      :aria-label="`查看 ${task.name} 的详情，${meta.label}，${primaryText}`"
+      :aria-expanded="selected"
+      aria-controls="torrent-details"
+      @click="selectTask"
+    ></button>
+
     <span class="state-badge" :class="{ live: isActive || task.state === 'seeding' }" aria-hidden="true">
       <component
         :is="meta.icon"
@@ -126,7 +130,7 @@ async function toggleTask(): Promise<void> {
 
     <div class="row-main">
       <div class="row-heading">
-        <h3 class="row-name" :title="task.name">{{ task.name }}</h3>
+        <h2 class="row-name" :title="task.name">{{ task.name }}</h2>
         <span class="state-pill">
           <span class="pill-dot" aria-hidden="true"></span>
           {{ meta.label }}
@@ -246,9 +250,8 @@ async function toggleTask(): Promise<void> {
   padding: 15px 13px 15px 15px;
   border: 1px solid var(--line);
   border-radius: 18px;
-  background: linear-gradient(102deg, rgba(15, 35, 30, 0.6) 0%, rgba(9, 23, 20, 0.5) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.022);
-  cursor: pointer;
+  background: rgba(13, 30, 26, 0.72);
+  cursor: default;
   transition:
     transform 0.18s var(--ease-out),
     border-color 0.18s ease,
@@ -288,20 +291,13 @@ async function toggleTask(): Promise<void> {
 
 .torrent-row:hover {
   border-color: rgba(156, 220, 203, 0.18);
-  background: linear-gradient(102deg, rgba(18, 42, 36, 0.72) 0%, rgba(10, 26, 22, 0.62) 100%);
+  background: rgba(16, 37, 32, 0.82);
   transform: translateY(-1px);
-}
-
-.torrent-row:focus-visible {
-  outline-offset: 2px;
 }
 
 .torrent-row.selected {
   border-color: rgba(126, 220, 197, 0.32);
-  background: linear-gradient(102deg, rgba(24, 55, 47, 0.78) 0%, rgba(12, 32, 27, 0.7) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 18px 38px -30px rgba(50, 156, 134, 0.7);
+  background: rgba(19, 45, 38, 0.92);
 }
 
 .state-badge {
@@ -435,21 +431,20 @@ async function toggleTask(): Promise<void> {
 .progress-fill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, rgba(57, 136, 119, 0.62) 0%, var(--row-accent) 100%);
-  box-shadow: 0 0 12px -2px var(--row-accent);
+  background: var(--row-accent);
   transition: width 0.5s var(--ease-out);
 }
 
 .tone-amber .progress-fill {
-  background: linear-gradient(90deg, rgba(160, 125, 69, 0.55) 0%, var(--amber) 100%);
+  background: var(--amber);
 }
 
 .tone-rose .progress-fill {
-  background: linear-gradient(90deg, rgba(160, 89, 79, 0.55) 0%, var(--rose) 100%);
+  background: var(--rose);
 }
 
 .tone-sea .progress-fill {
-  background: linear-gradient(90deg, rgba(69, 127, 146, 0.55) 0%, var(--sea) 100%);
+  background: var(--sea);
 }
 
 .progress-track.indeterminate .progress-fill {
@@ -497,11 +492,27 @@ async function toggleTask(): Promise<void> {
 }
 
 .row-action {
+  position: relative;
+  z-index: 2;
   width: 35px;
   height: 35px;
   border: 1px solid transparent;
   border-radius: 11px;
   color: var(--text-muted);
+}
+
+.row-select {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.row-select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .row-action:hover:not(:disabled) {

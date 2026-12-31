@@ -54,7 +54,7 @@ function onTitlebarDoubleClick(event: MouseEvent): void {
 
 <template>
   <header class="titlebar" @dblclick="onTitlebarDoubleClick">
-    <div class="brand" aria-label="Tide 本地下载器">
+    <div class="brand">
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none">
           <path
@@ -145,10 +145,8 @@ function onTitlebarDoubleClick(event: MouseEvent): void {
   height: 25px;
   border: 1px solid rgba(220, 255, 246, 0.28);
   border-radius: 8px;
-  background: linear-gradient(145deg, #b2f4e4 0%, #70d2bb 100%);
-  box-shadow:
-    0 5px 16px -5px rgba(112, 210, 187, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  background: #8bdfcd;
+  box-shadow: none;
   color: #05261f;
 }
 
@@ -204,7 +202,7 @@ function onTitlebarDoubleClick(event: MouseEvent): void {
 
 .title-status.is-ready .status-dot {
   background: var(--mint);
-  box-shadow: 0 0 10px rgba(126, 220, 197, 0.8);
+  box-shadow: none;
 }
 
 .title-status.is-starting .status-dot,

@@ -90,47 +90,24 @@ const upRate = computed(() => splitRate(store.stats?.upload_rate ?? 0))
 .telemetry {
   position: relative;
   display: grid;
+  flex-shrink: 0;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px 22px;
   padding: 20px 23px 18px 25px;
   overflow: hidden;
-  border: 1px solid rgba(158, 225, 208, 0.12);
+  border: 1px solid var(--line);
   border-radius: 24px;
-  background:
-    radial-gradient(420px 220px at 92% -10%, rgba(126, 220, 197, 0.13), transparent 70%),
-    linear-gradient(128deg, rgba(22, 55, 47, 0.82) 0%, rgba(12, 32, 27, 0.82) 46%, rgba(7, 19, 16, 0.9) 100%);
-  box-shadow:
-    0 28px 64px -36px rgba(0, 0, 0, 0.78),
-    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  background: #10231e;
+  box-shadow: 0 16px 36px -28px rgba(0, 0, 0, 0.65);
 }
 
 .telemetry::before {
-  position: absolute;
-  top: -120px;
-  right: 15%;
-  width: 380px;
-  height: 260px;
-  border-radius: 50%;
-  background: rgba(75, 162, 143, 0.13);
-  filter: blur(64px);
-  pointer-events: none;
-  content: '';
+  display: none;
 }
 
 .telemetry::after {
-  position: absolute;
-  right: -80px;
-  bottom: -120px;
-  width: 340px;
-  height: 260px;
-  border: 1px solid rgba(160, 230, 213, 0.06);
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 32px rgba(160, 230, 213, 0.025),
-    0 0 0 64px rgba(160, 230, 213, 0.018);
-  pointer-events: none;
-  content: '';
+  display: none;
 }
 
 .telemetry-body,
@@ -194,7 +171,7 @@ const upRate = computed(() => splitRate(store.stats?.upload_rate ?? 0))
 }
 
 .speed-rule {
-  background: linear-gradient(180deg, transparent, rgba(157, 220, 204, 0.13) 18%, rgba(157, 220, 204, 0.13) 82%, transparent);
+  background: var(--line);
 }
 
 .speed-label {
@@ -240,12 +217,10 @@ const upRate = computed(() => splitRate(store.stats?.upload_rate ?? 0))
   font-weight: 550;
   letter-spacing: -0.055em;
   line-height: 1.05;
-  text-shadow: 0 0 26px rgba(126, 220, 197, 0.17);
 }
 
 .speed-number-up {
   color: #bfe5f0;
-  text-shadow: 0 0 26px rgba(120, 198, 221, 0.13);
 }
 
 .speed-unit {
